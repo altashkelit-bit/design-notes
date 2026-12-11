@@ -1,0 +1,11 @@
+services:
+  design-notes:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"   # يُفتح محلياً فقط؛ Nginx يمرر الطلبات من الدومين
+    environment:
+      - COOKIE_SECURE=true      # اجعلها false إذا لم تستخدم HTTPS
+      - MAX_UPLOAD_MB=15
+    volumes:
+      - ./data:/data            # قاعدة البيانات والصور، انسخها احتياطياً

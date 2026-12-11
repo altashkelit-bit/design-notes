@@ -879,13 +879,14 @@ function createNoteAt(e){
   const n={id:uid(),seq:++S.file.seq,x:clamp((e.clientX-r.left)/r.width),y:clamp((e.clientY-r.top)/r.height),
     type:'dev',status:'open',text:'',images:[],links:[],created:Date.now(),author:{role:S.role,name:S.name},replies:[]};
   page().notes.push(n);setAdding(false);openNote(n.id);renderSidebar();save();
-  setTimeout(()=>$('#pop .note-text')?.focus(),20);
+  $('#pop .note-text')?.focus();
 }
 function openNote(id){
   if(S.noteId&&S.noteId!==id){const old=S.noteId;S.noteId=null;cleanupEmpty(old)}
   S.noteId=id;renderMarkers();renderPop();
 }
 function closePopover(){
+  const ae=document.activeElement;if(ae&&$('#pop')?.contains(ae))ae.blur();
   const id=S.noteId;S.noteId=null;$('#pop')?.classList.add('hidden');
   if(id)cleanupEmpty(id);renderMarkers();
 }
