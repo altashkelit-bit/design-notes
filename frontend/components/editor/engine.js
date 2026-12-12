@@ -1,448 +1,21 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ملاحظات التصميم</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-:root{
-  --bg:#f7f7f5;--panel:#fff;--side:#fbfbfa;--line:#e6e6e2;--line2:#f0f0ed;
-  --text:#1d1d1b;--muted:#6f6f6a;--faint:#a1a19c;
-  --accent:#4f46e5;--accent-soft:#eef0ff;
-  --open:#e8590c;--open-soft:#fff0e6;
-  --prog:#2563eb;--prog-soft:#e9f0ff;
-  --done:#15a34a;--done-soft:#e6f6ec;
-  --danger:#dc2626;
-  --shadow:0 1px 2px rgba(0,0,0,.05),0 10px 30px rgba(0,0,0,.10);
-}
-*{box-sizing:border-box}
-html,body{margin:0;height:100%}
-body{font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;font-size:14px;color:var(--text);background:var(--bg);-webkit-font-smoothing:antialiased}
-button,input,select,textarea{font:inherit;color:inherit}
-button{cursor:pointer}
-svg{width:16px;height:16px;flex:none}
-.hidden{display:none!important}
-.spacer{flex:1}
-.faint{color:var(--faint)}
-.muted{color:var(--muted)}
+/*
+ * Design notes editor engine.
+ * The same editor as the single-file version, mounted inside a Next.js page and synced with the server:
+ * every change marks the file dirty; flush() diffs the model against the last synced copy and sends the
+ * minimum API calls. Other people's changes are picked up by polling the file version.
+ */
+import { EDITOR_HTML, BODY_HTML } from './markup';
 
-.btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--line);background:var(--panel);border-radius:7px;font-weight:500;white-space:nowrap;transition:background .12s,border-color .12s}
-.btn:hover{background:#f2f2ef}
-.btn.primary{background:var(--text);color:#fff;border-color:var(--text)}
-.btn.primary:hover{background:#000}
-.btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
-.btn.ghost:hover{background:#ededea;color:var(--text)}
-.btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
-.btn.sm{height:28px;padding:0 9px;font-size:13px}
-.btn:disabled{opacity:.45;cursor:not-allowed}
-.icon-btn{width:30px;height:30px;display:inline-grid;place-items:center;border:0;background:transparent;border-radius:6px;color:var(--muted);padding:0}
-.icon-btn:hover{background:#ececE9;color:var(--text)}
-.icon-btn.xs{width:22px;height:22px}
-.icon-btn.xs svg{width:13px;height:13px}
-kbd{font-family:inherit;font-size:11px;line-height:1;padding:3px 5px;border-radius:4px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.25)}
-.btn:not(.primary):not(.active) kbd{background:#f3f3f0;border-color:var(--line);color:var(--muted)}
-
-/* ---------- Home ---------- */
-#home .wrap{max-width:1060px;margin:0 auto;padding:44px 24px 60px}
-.brand{display:flex;align-items:center;gap:10px;margin-bottom:34px;color:var(--muted);font-weight:600}
-.logo{width:28px;height:28px;border-radius:8px;background:var(--text);color:#fff;display:grid;place-items:center;font-weight:700}
-.home-head{display:flex;align-items:flex-end;gap:16px;margin-bottom:22px}
-.home-head h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.2px}
-.home-head p{margin:6px 0 0;color:var(--muted)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:11px;overflow:hidden;cursor:pointer;transition:box-shadow .15s,border-color .15s}
-.card:hover{border-color:#d6d6d1;box-shadow:0 6px 20px rgba(0,0,0,.06)}
-.card .thumb{height:138px;background:#efefec center top/cover no-repeat;border-bottom:1px solid var(--line);display:grid;place-items:center;color:var(--faint)}
-.card .thumb svg{width:28px;height:28px}
-.card .body{padding:11px 13px 12px}
-.card .row{display:flex;align-items:center;gap:6px}
-.card .row b{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.card .acts{display:flex;opacity:0;transition:opacity .12s}
-.card:hover .acts{opacity:1}
-.card .sub{font-size:12.5px;color:var(--muted);margin-top:4px}
-.card .sub .o{color:var(--open);font-weight:600}
-.empty-home{border:1.5px dashed #d4d4cf;border-radius:14px;padding:60px 20px;text-align:center;color:var(--muted);background:var(--panel)}
-.empty-home h3{margin:0 0 6px;color:var(--text);font-size:17px}
-.howto{margin-top:34px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
-.howto div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;font-size:13px;color:var(--muted);line-height:1.7}
-.howto b{display:block;color:var(--text);font-size:13.5px;margin-bottom:2px}
-
-/* ---------- Editor ---------- */
-#editor{display:grid;grid-template-rows:52px 1fr;height:100vh}
-.topbar{display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line);min-width:0}
-.file-name{field-sizing:content;border:1px solid transparent;background:transparent;border-radius:6px;padding:4px 8px;font-weight:600;font-size:15px;min-width:80px;max-width:320px}
-.file-name:hover{border-color:var(--line)}
-.file-name:focus{outline:none;border-color:var(--accent);background:#fff}
-.saved{font-size:12px;color:var(--faint);white-space:nowrap}
-.seg{display:inline-flex;background:#f0f0ed;border-radius:7px;padding:2px;gap:2px}
-.seg button{border:0;background:transparent;height:26px;padding:0 10px;border-radius:5px;font-size:13px;color:var(--muted);font-weight:500}
-.seg button.on{background:#fff;color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.08)}
-.me-label{font-size:12.5px;color:var(--muted)}
-.name-in{height:30px;width:110px;border:1px solid var(--line);border-radius:7px;padding:0 8px;font-size:13px;background:#fff}
-.name-in:focus{outline:none;border-color:var(--accent)}
-.dd{position:relative}
-.dd-menu{position:absolute;top:38px;left:0;background:#fff;border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow);padding:5px;min-width:230px;z-index:50}
-.dd-menu button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;padding:8px 10px;border-radius:6px;text-align:right}
-.dd-menu button:hover{background:#f2f2ef}
-.dd-menu small{display:block;color:var(--faint);font-size:11.5px}
-.dd-menu hr{border:0;border-top:1px solid var(--line2);margin:4px 0}
-
-.layout{display:grid;grid-template-columns:236px 1fr;min-height:0}
-.sidebar{background:var(--side);border-inline-end:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
-.side-head{display:flex;align-items:center;padding:10px 10px 4px 12px;font-size:12px;font-weight:600;color:var(--muted)}
-.pages{flex:1;overflow:auto;padding:4px 8px 8px}
-.page-item{display:flex;align-items:center;gap:9px;padding:6px 7px;border-radius:7px;cursor:pointer;border:1px solid transparent;margin-bottom:2px}
-.page-item:hover{background:#f0f0ed}
-.page-item.active{background:#ebebe8}
-.page-item.drop{border-color:var(--accent);border-style:dashed}
-.pthumb{width:42px;height:30px;border-radius:4px;border:1px solid var(--line);background:#eee center top/cover no-repeat;flex:none}
-.pname{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}
-.count{font-size:11px;min-width:20px;height:18px;padding:0 5px;border-radius:9px;display:grid;place-items:center;background:var(--done-soft);color:var(--done);font-weight:600}
-.count.has-open{background:var(--open-soft);color:var(--open)}
-.side-foot{border-top:1px solid var(--line);padding:8px}
-.side-foot .page-item{margin:0}
-.sum-ic{width:42px;height:30px;border-radius:4px;background:var(--text);color:#fff;display:grid;place-items:center;flex:none}
-
-.main{display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
-.toolbar{min-height:48px;display:flex;align-items:center;gap:6px;padding:0 12px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
-.page-title{border:1px solid transparent;background:transparent;border-radius:6px;padding:4px 8px;font-weight:600;font-size:14.5px;width:220px}
-.page-title:hover{border-color:var(--line)}
-.page-title:focus{outline:none;border-color:var(--accent)}
-.tb-sep{width:1px;height:20px;background:var(--line);margin:0 4px}
-.zoom{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:7px;height:30px}
-.zoom button{border:0;background:transparent;width:28px;height:28px;display:grid;place-items:center;color:var(--muted)}
-.zoom button:hover{color:var(--text);background:#f2f2ef}
-.zoom span{font-size:12px;min-width:42px;text-align:center;color:var(--muted);direction:ltr}
-.tb-stats{font-size:12.5px;color:var(--muted);margin-inline-start:4px}
-.canvas-scroll{flex:1;overflow:auto;padding:28px;background:var(--bg)}
-.stage{position:relative;margin:0 auto 40px;direction:ltr;box-shadow:0 0 0 1px var(--line),0 8px 30px rgba(0,0,0,.06);background:#fff}
-.stage img#pimg{display:block;width:100%;user-select:none;-webkit-user-drag:none}
-.stage.adding #pimg{cursor:crosshair}
-.hint{position:absolute;top:60px;left:50%;transform:translateX(-50%);background:var(--accent);color:#fff;padding:7px 14px;border-radius:20px;font-size:13px;z-index:20;box-shadow:var(--shadow);white-space:nowrap}
-
-.marker{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;border:2px solid #fff;background:var(--open);color:#fff;font-weight:700;display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.35);padding:0;font-size:14px;line-height:1;z-index:2;touch-action:none;transition:transform .1s}
-.marker:hover{transform:translate(-50%,-50%) scale(1.13)}
-.marker i{position:absolute;top:-9px;right:-11px;font-style:normal;font-size:10px;font-weight:600;background:var(--text);color:#fff;border-radius:8px;padding:2px 4px;min-width:17px;text-align:center;line-height:1}
-.marker.s-progress{background:var(--prog)}
-.marker.s-done{background:var(--done)}
-.marker.sel{z-index:5;box-shadow:0 0 0 4px rgba(79,70,229,.35),0 2px 6px rgba(0,0,0,.35)}
-.marker.dragging{cursor:grabbing;transform:translate(-50%,-50%) scale(1.15)}
-
-.dropzone{max-width:620px;margin:50px auto;border:1.5px dashed #cfcfca;border-radius:14px;padding:52px 24px;text-align:center;background:#fff;color:var(--muted);transition:all .15s}
-.dropzone.over{border-color:var(--accent);background:var(--accent-soft)}
-.dropzone .big{width:46px;height:46px;border-radius:12px;background:#f2f2ef;display:grid;place-items:center;margin:0 auto 14px;color:var(--text)}
-.dropzone .big svg{width:22px;height:22px}
-.dropzone h3{margin:0 0 6px;color:var(--text);font-size:16px}
-.dropzone p{margin:0 0 16px;line-height:1.7}
-
-/* ---------- Drawing layer ---------- */
-.canvas-scroll{padding-bottom:110px}
-#draw{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;overflow:visible}
-#draw .hit,#draw text{pointer-events:none}
-.stage[data-tool=pen] #draw,.stage[data-tool=hl] #draw,.stage[data-tool=arrow] #draw,.stage[data-tool=rect] #draw,.stage[data-tool=ellipse] #draw,.stage[data-tool=text] #draw,.stage[data-tool=eraser] #draw{pointer-events:all;cursor:crosshair}
-.stage[data-tool=text] #draw{cursor:text}
-.stage[data-tool=eraser] #draw{cursor:cell}
-.stage[data-tool=select] #draw .hit,.stage[data-tool=eraser] #draw .hit{pointer-events:stroke}
-.stage[data-tool=select] #draw text,.stage[data-tool=eraser] #draw text{pointer-events:all}
-.stage[data-tool=select] #draw [data-sid]{cursor:move}
-#draw g.sel{filter:drop-shadow(0 0 2px rgba(79,70,229,.95)) drop-shadow(0 0 1px rgba(79,70,229,.95))}
-.text-edit{position:absolute;z-index:6;background:rgba(255,255,255,.88);border:1.5px dashed var(--accent);border-radius:4px;padding:0 3px;margin:0;font-family:inherit;font-weight:600;line-height:1.25;resize:none;outline:none;min-width:40px;overflow:hidden;white-space:pre;direction:rtl}
-
-/* ---------- Bottom dock ---------- */
-.dock{position:absolute;bottom:18px;left:50%;transform:translate(-50%,calc(100% + 30px));opacity:0;display:flex;align-items:center;gap:2px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 34px rgba(0,0,0,.14),0 1px 3px rgba(0,0,0,.06);padding:6px;z-index:30;transition:transform .24s cubic-bezier(.2,.8,.2,1),opacity .2s;direction:rtl}
-.dock.show{transform:translate(-50%,0);opacity:1}
-.dock .t{width:36px;height:36px;border:0;background:transparent;border-radius:9px;display:grid;place-items:center;color:var(--muted);position:relative;padding:0}
-.dock .t svg{width:19px;height:19px}
-.dock .t:hover{background:#f2f2ef;color:var(--text)}
-.dock .t.on{background:var(--accent-soft);color:var(--accent)}
-.dock .t.note-t{background:var(--text);color:#fff;width:40px}
-.dock .t.note-t:hover{background:#000}
-.dock .t.note-t.on{background:var(--accent)}
-.dock .t:disabled{opacity:.3;cursor:default;background:transparent}
-.dock [data-tip]:hover::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);background:var(--text);color:#fff;font-size:12px;font-weight:500;padding:4px 8px;border-radius:6px;white-space:nowrap;pointer-events:none}
-.dsep{width:1px;height:22px;background:var(--line);margin:0 5px}
-.sw{width:18px;height:18px;border-radius:50%;border:0;margin:0 2.5px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14);padding:0;position:relative}
-.sw.on{box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--accent)}
-.sz{width:28px;height:36px;border:0;background:transparent;border-radius:8px;display:grid;place-items:center;padding:0;position:relative}
-.sz i{display:block;border-radius:50%;background:#9a9a95}
-.sz:hover{background:#f2f2ef}
-.sz.on{background:var(--accent-soft)}
-.sz.on i{background:var(--accent)}
-.dock-handle{position:absolute;bottom:0;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;padding:4px 14px 3px;font-size:12px;color:var(--muted);z-index:29;box-shadow:0 -2px 10px rgba(0,0,0,.04);cursor:default}
-.dock-handle svg{width:13px;height:13px;transform:rotate(180deg)}
-
-/* ---------- Popover ---------- */
-.popover{position:absolute;width:344px;background:#fff;border:1px solid var(--line);border-radius:11px;box-shadow:var(--shadow);direction:rtl;z-index:10;display:flex;flex-direction:column;max-height:540px;cursor:default}
-.pop-head{display:flex;align-items:center;gap:6px;padding:9px 10px 8px 8px;border-bottom:1px solid var(--line2)}
-.seq{font-weight:700;font-size:13px;color:var(--muted);direction:ltr;padding-inline-start:4px}
-.pill-select{appearance:none;-webkit-appearance:none;border:1px solid var(--line);background:#fafaf8;border-radius:6px;height:26px;padding:0 9px;font-size:12.5px;font-weight:500;cursor:pointer}
-.pill-select:focus{outline:none;border-color:var(--accent)}
-.pill-select.status{border-color:transparent}
-.s-open.pill-select,.pill.s-open{background:var(--open-soft);color:var(--open)}
-.s-progress.pill-select,.pill.s-progress{background:var(--prog-soft);color:var(--prog)}
-.s-done.pill-select,.pill.s-done{background:var(--done-soft);color:var(--done)}
-.pop-scroll{overflow:auto;flex:1}
-.pop-body{padding:10px 12px 6px}
-.note-text{width:100%;border:0;resize:none;outline:none;font-size:14px;line-height:1.7;min-height:48px;padding:2px 0;background:transparent}
-.note-text::placeholder{color:var(--faint)}
-.attach-imgs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
-.ai{position:relative;width:74px;height:56px;border-radius:6px;overflow:hidden;border:1px solid var(--line)}
-.ai img{width:100%;height:100%;object-fit:cover;cursor:zoom-in}
-.ai button,.link button{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:12px;line-height:1;display:none;padding:0}
-.ai:hover button{display:block}
-.links{display:flex;flex-direction:column;gap:4px;margin:6px 0}
-.link{position:relative;display:flex;align-items:center}
-.link a{display:flex;align-items:center;gap:6px;flex:1;min-width:0;font-size:13px;color:var(--accent);text-decoration:none;background:#f6f6ff;border-radius:6px;padding:5px 8px}
-.link a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:right;flex:1}
-.link a svg{width:14px;height:14px}
-.link button{position:static;margin-inline-start:4px;background:#e5e5e1;color:var(--muted)}
-.link:hover button{display:block}
-.attach-row{display:flex;gap:2px;margin:2px -6px 0}
-.link-input{display:flex;gap:6px;margin:6px 0}
-.link-input input{flex:1;height:28px;border:1px solid var(--line);border-radius:6px;padding:0 8px;direction:ltr;font-size:13px}
-.link-input input:focus{outline:none;border-color:var(--accent)}
-.meta{font-size:11.5px;color:var(--faint);margin:6px 0 4px}
-.replies{border-top:1px solid var(--line2);padding:10px 12px;background:#fcfcfb}
-.r-title{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:8px}
-.reply{margin-bottom:10px}
-.r-head{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:3px}
-.r-head .icon-btn{margin-inline-start:auto;opacity:0}
-.reply:hover .r-head .icon-btn{opacity:1}
-.role{font-size:11px;font-weight:600;padding:1px 7px;border-radius:10px;background:#f0f0ed;color:var(--muted)}
-.role.r-developer{background:#f3eaff;color:#7c3aed}
-.role.r-designer{background:var(--accent-soft);color:var(--accent)}
-.r-text{font-size:13.5px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
-.r-text a{color:var(--accent)}
-.reply-box{display:flex;gap:6px;align-items:flex-end}
-.reply-box textarea{flex:1;border:1px solid var(--line);border-radius:7px;padding:6px 9px;resize:none;min-height:32px;max-height:120px;font-size:13.5px;line-height:1.5;background:#fff}
-.reply-box textarea:focus{outline:none;border-color:var(--accent)}
-.pop-foot{padding:8px 10px;border-top:1px solid var(--line2);display:flex;gap:6px}
-.done-btn{background:var(--done);border-color:var(--done);color:#fff}
-.done-btn:hover{background:#12883e}
-
-/* ---------- Summary ---------- */
-.summary-scroll{flex:1;overflow:auto}
-.summary{max-width:1100px;margin:0 auto;padding:26px 28px 50px}
-.summary h1{font-size:22px;margin:0 0 4px}
-.summary .lead{color:var(--muted);margin:0 0 20px}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
-.stat{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
-.stat small{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12.5px}
-.stat b{display:block;font-size:22px;margin-top:4px}
-.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
-.bar{height:5px;background:#efefec;border-radius:4px;margin-top:8px;overflow:hidden}
-.bar i{display:block;height:100%;background:var(--done)}
-.filters{display:flex;align-items:center;gap:6px;margin-bottom:10px;flex-wrap:wrap}
-.chip{height:28px;padding:0 11px;border-radius:14px;border:1px solid var(--line);background:#fff;font-size:12.5px;color:var(--muted)}
-.chip.on{background:var(--text);border-color:var(--text);color:#fff}
-.filters select{height:28px;border:1px solid var(--line);border-radius:7px;padding:0 8px;background:#fff;font-size:12.5px}
-.tbl-wrap{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-table.tbl{width:100%;border-collapse:collapse}
-.tbl th{font-size:12px;font-weight:600;color:var(--muted);text-align:right;padding:9px 12px;background:#fafaf8;border-bottom:1px solid var(--line);white-space:nowrap}
-.tbl td{padding:9px 12px;border-bottom:1px solid var(--line2);font-size:13.5px;vertical-align:middle}
-.tbl tr:last-child td{border-bottom:0}
-.tbl tbody tr:hover td{background:#fafaf8}
-.tbl td{vertical-align:top}
-.tbl td.edit{padding:5px 6px}
-.tbl .num{color:var(--muted);font-weight:600;direction:ltr;text-align:right;width:46px;padding-top:12px}
-.tbl .nowrap{white-space:nowrap;padding-top:12px}
-.tbl .pt{padding-top:12px}
-.cell-in{width:100%;min-width:220px;border:1px solid transparent;background:transparent;border-radius:6px;padding:5px 7px;resize:none;line-height:1.6;font-size:13.5px;display:block;min-height:31px;overflow:hidden}
-.cell-in:hover{border-color:var(--line);background:#fff}
-.cell-in:focus{outline:none;border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px var(--accent-soft)}
-.pill-select.plain{background:transparent;border-color:transparent;font-size:13.5px;font-weight:400;height:31px;max-width:170px}
-.pill-select.plain:hover,.pill-select:hover{border-color:var(--line)}
-.tbl .pill-select{margin-top:3px}
-.tbl .pill-select.plain{margin-top:0}
-.go-btn{display:inline-flex;align-items:center;gap:5px;height:27px;padding:0 9px;border-radius:6px;border:1px solid var(--line);background:#fff;font-size:12.5px;font-weight:500;white-space:nowrap;margin-top:2px}
-.go-btn:hover{border-color:var(--accent);color:var(--accent)}
-.go-btn svg{width:14px;height:14px}
-.noloc{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:12.5px;color:var(--faint);padding-top:6px}
-.link-btn{border:0;background:none;color:var(--accent);font-size:12.5px;padding:0;font-weight:500}
-.link-btn:hover{text-decoration:underline}
-.row-del{opacity:0;margin-top:3px}
-.tbl tr:hover .row-del{opacity:1}
-.add-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border-top:1px solid var(--line2);background:#fcfcfb;font-size:12.5px}
-.add-row select{height:28px;border:1px solid var(--line);border-radius:7px;padding:0 8px;background:#fff;font-size:12.5px}
-.noloc-bar{display:flex;align-items:center;gap:8px;background:#fafaf8;border:1px dashed #d6d6d1;border-radius:7px;padding:6px 8px;margin-bottom:8px;font-size:12.5px;color:var(--muted)}
-.noloc-bar svg{width:14px;height:14px}
-#unlocMenu button b{color:var(--muted);direction:ltr;min-width:28px}
-#unlocMenu button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pill{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:10px;font-size:12px;font-weight:600;white-space:nowrap}
-.tag{display:inline-block;padding:2px 8px;border-radius:5px;background:#f2f2ef;font-size:12px;white-space:nowrap}
-.tbl-empty{padding:40px;text-align:center;color:var(--muted)}
-
-/* ---------- Modal / toast / lightbox ---------- */
-.overlay{position:fixed;inset:0;background:rgba(20,20,18,.35);display:grid;place-items:center;z-index:100}
-.modal{background:#fff;border-radius:12px;width:min(420px,92vw);box-shadow:var(--shadow);padding:20px}
-.modal h3{margin:0 0 6px;font-size:16px}
-.modal p{margin:0 0 14px;color:var(--muted);line-height:1.7}
-.modal input{width:100%;height:38px;border:1px solid var(--line);border-radius:8px;padding:0 11px;margin-bottom:16px;font-size:14px}
-.modal input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
-.modal .acts{display:flex;gap:8px;justify-content:flex-start}
-.btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
-#toast{position:fixed;top:62px;left:50%;transform:translateX(-50%);background:var(--text);color:#fff;padding:9px 16px;border-radius:9px;font-size:13.5px;z-index:200;box-shadow:var(--shadow);transition:opacity .2s}
-#lightbox{position:fixed;inset:0;background:rgba(0,0,0,.8);display:grid;place-items:center;z-index:150;cursor:zoom-out;padding:30px}
-#lightbox img{max-width:100%;max-height:100%;border-radius:6px}
-
-/* ---------- Refinements ---------- */
-.saved{display:inline-grid;place-items:center;width:22px;height:22px;color:var(--faint)}
-.saved svg{width:15px;height:15px}
-.saved.busy{color:var(--accent)}
-.saved.err{color:var(--danger)}
-.avatar{width:30px;height:30px;border-radius:50%;border:0;display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff;background:var(--accent);padding:0;margin:0 2px}
-.avatar.dev{background:#7c3aed}
-.avatar svg{width:15px;height:15px}
-.me-menu{padding:10px;min-width:220px}
-.me-menu .seg{display:flex;margin-bottom:8px}
-.me-menu .seg button{flex:1}
-.me-menu .name-in{width:100%}
-.mm-label{font-size:11.5px;color:var(--faint);margin:0 2px 6px}
-.dd-menu{min-width:190px}
-.dd-menu button svg{color:var(--muted)}
-.dd-menu button.danger,.dd-menu button.danger svg{color:var(--danger)}
-.layout{transition:grid-template-columns .18s}
-.layout.collapsed{grid-template-columns:0 1fr}
-.layout.collapsed .sidebar{overflow:hidden;border:0}
-.icon-btn.on{background:var(--accent-soft);color:var(--accent)}
-.badge-btn{position:relative}
-.badge-btn b{position:absolute;top:0;left:0;min-width:15px;height:15px;border-radius:8px;background:var(--open);color:#fff;font-size:10px;display:grid;place-items:center;padding:0 3px;font-weight:600}
-.toolbar{min-height:44px}
-.zoom-float{position:absolute;bottom:22px;left:16px;z-index:25;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.08);border-radius:10px;height:34px}
-.zoom-float span{cursor:pointer}
-.dock{transform:translateX(-50%);opacity:1}
-.dock-handle{display:none!important}
-.dock .dd{position:relative}
-.cdot{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15),0 0 0 2px #fff,0 0 0 3px #d9d9d4;display:block}
-.style-pop,.dock-menu{position:absolute;bottom:calc(100% + 14px);left:50%;transform:translateX(-50%);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:10px;z-index:40}
-.style-pop .row{display:flex;align-items:center;gap:4px}
-.style-pop .row+.row{margin-top:8px;padding-top:6px;border-top:1px solid var(--line2);justify-content:center}
-.dock-menu{padding:5px;min-width:200px;left:auto;right:-6px;transform:none}
-.dock-menu button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;padding:8px 10px;border-radius:6px;text-align:right;white-space:nowrap}
-.dock-menu button:hover{background:#f2f2ef}
-.dock-menu button:disabled{opacity:.4;cursor:default;background:transparent}
-.dock-menu svg{color:var(--muted)}
-.resolve{color:var(--faint)}
-.resolve:hover{color:var(--done);background:var(--done-soft)}
-.resolve.on{color:#fff;background:var(--done)}
-.resolve.on:hover{background:#12883e;color:#fff}
-.pop-head{gap:5px}
-.pop-meta{display:flex;align-items:center;gap:2px;margin:4px -4px 2px 0;font-size:11.5px;color:var(--faint)}
-.pop-meta .icon-btn{width:26px;height:26px}
-.pop-meta .icon-btn svg{width:15px;height:15px}
-.replies{padding:10px 12px 2px}
-.reply-box{padding:8px 10px;border-top:1px solid var(--line2);background:#fff;border-radius:0 0 11px 11px}
-.send{background:var(--text)!important;color:#fff!important;width:32px;height:32px;border-radius:8px;flex:none}
-.send svg{transform:scaleX(-1)}
-.sum-head{display:flex;align-items:center;gap:14px;margin-bottom:14px}
-.sum-head h1{margin:0;font-size:20px}
-.prog{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
-.prog .bar{width:120px;margin:0}
-.chip b{font-weight:600;margin-inline-start:5px;opacity:.65}
-.add-tr td{padding:0!important}
-.add-tr:hover td{background:transparent!important}
-.add-tr button{width:100%;text-align:right;border:0;background:transparent;padding:10px 14px;color:var(--muted);display:flex;align-items:center;gap:8px;font-size:13px}
-.add-tr button:hover{background:#fafaf8;color:var(--text)}
-.rep-c{display:inline-flex;align-items:center;gap:4px;color:var(--muted);font-size:12.5px}
-.rep-c svg{width:14px;height:14px}
-.go-ic{width:28px;height:28px;border:1px solid var(--line);border-radius:7px;background:#fff;display:grid;place-items:center;color:var(--muted);padding:0;margin-top:2px}
-.go-ic:hover{border-color:var(--accent);color:var(--accent)}
-.go-ic svg{width:15px;height:15px}
-.help{width:min(540px,94vw)}
-.help .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;margin:12px 0 16px}
-.help .k{display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:6px 0;border-bottom:1px solid var(--line2)}
-.help kbd{background:#f3f3f0;border:1px solid var(--line);color:var(--text);font-size:11.5px;padding:2px 6px;direction:ltr}
-
-.dock .dd:has(.style-pop:not(.hidden)) [data-tip]::after,.dock .dd:has(.dock-menu:not(.hidden)) [data-tip]::after{display:none}
-
-/* ---------- Print (PDF) ---------- */
-#print{display:none}
-@media print{
-  @page{size:A4 landscape;margin:12mm}
-  body{background:#fff}
-  body>*:not(#print){display:none!important}
-  #print{display:block;font-size:11pt}
-  .r-cover{padding-top:40mm;text-align:center}
-  .r-cover h1{font-size:26pt;margin:0 0 6pt}
-  .r-sub{color:#555;margin:4pt 0}
-  .r-page h2{font-size:15pt;margin:0 0 8pt;break-before:page}
-  .r-img{display:block;max-width:100%;max-height:150mm;margin:0 auto 10pt;border:1px solid #ddd}
-  .r-att{max-width:55mm;max-height:40mm;margin:4pt 4pt 0 0;border:1px solid #ddd}
-  .r-tbl{width:100%;border-collapse:collapse;font-size:10pt}
-  .r-tbl th,.r-tbl td{border:1px solid #ccc;padding:5pt 6pt;text-align:right;vertical-align:top}
-  .r-tbl th{background:#f2f2f2}
-  .r-tbl tr{break-inside:avoid}
-  .r-muted{color:#777}
-  .r-reply{margin-top:4pt;padding-top:4pt;border-top:1px dashed #ddd;color:#333}
-  .r-links a{color:#3b3bd6;direction:ltr;unicode-bidi:embed}
-}
-</style>
-</head>
-<body>
-
-<!-- ============ HOME ============ -->
-<section id="home">
-  <div class="wrap">
-    <div class="brand"><div class="logo">!</div>ملاحظات التصميم</div>
-    <div class="home-head">
-      <h1>الملفات</h1>
-      <span class="spacer"></span>
-      <button class="btn" id="importBtn" title="فتح ملف مشروع (.json) أرسله لك أحدهم"><span data-ic="upload"></span>استيراد ملف</button>
-      <button class="btn primary" id="newFileBtn"><span data-ic="plus"></span>ملف جديد</button>
-    </div>
-    <div id="fileGrid"></div>
-  </div>
-</section>
-
-<!-- ============ EDITOR ============ -->
-<section id="editor" class="hidden">
-  <header class="topbar">
-    <button class="icon-btn" id="backBtn" title="كل الملفات"><span data-ic="back"></span></button>
-    <button class="icon-btn" id="sideBtn" title="إظهار/إخفاء الصفحات"><span data-ic="sidebar"></span></button>
-    <input class="file-name" id="fileName" spellcheck="false" title="اسم الملف">
-    <span class="saved" id="saved"></span>
-    <span class="spacer"></span>
-    <button class="icon-btn" id="helpBtn" title="اختصارات لوحة المفاتيح (?)"><span data-ic="keyboard"></span></button>
-    <div class="dd">
-      <button class="avatar" id="meBtn" title="هويتك في الملاحظات والردود"></button>
-      <div class="dd-menu hidden me-menu" id="meMenu">
-        <div class="mm-label">أنا</div>
-        <div class="seg" id="roleSeg">
-          <button data-role="designer">المصمم</button>
-          <button data-role="developer">المطور</button>
-        </div>
-        <input class="name-in" id="nameIn" placeholder="اسمك (اختياري)">
-      </div>
-    </div>
-    <div class="dd">
-      <button class="icon-btn" id="exportBtn" title="تصدير"><span data-ic="download"></span></button>
-      <div class="dd-menu hidden" id="exportMenu">
-        <button data-x="pdf" title="من نافذة الطباعة اختر «حفظ كـ PDF»"><span data-ic="file"></span>PDF</button>
-        <button data-x="word" title="ملف ‎.doc يُفتح في Microsoft Word"><span data-ic="file"></span>Word</button>
-        <hr>
-        <button data-x="json" title="أرسله للمطور أو احتفظ به كنسخة احتياطية"><span data-ic="share"></span>ملف المشروع (للمطور)</button>
-      </div>
-    </div>
-  </header>
-  <div class="layout">
-    <aside class="sidebar">
-      <div class="side-head">الصفحات<span class="spacer"></span><button class="icon-btn xs" id="addPageBtn" title="صفحة جديدة"><span data-ic="plus"></span></button></div>
-      <div class="pages" id="pageList"></div>
-      <div class="side-foot" id="sumItem"></div>
-    </aside>
-    <main class="main" id="main"></main>
-  </div>
-</section>
-
-<div id="print"></div>
-<div id="toast" class="hidden"></div>
-<div id="lightbox" class="hidden"><img alt=""></div>
-<input type="file" id="filePick" accept="image/*" class="hidden">
-<input type="file" id="jsonPick" accept=".json,application/json" class="hidden">
-
-<script>
+export function createEditor(root, opts) {
+const { fileId, shareToken = null, user = null } = opts;
+const ac = new AbortController();
+const on = (t, ev, fn, o) => t.addEventListener(ev, fn, { ...(o || {}), signal: ac.signal });
+root.innerHTML = EDITOR_HTML;
+const extras = document.createElement('div');
+extras.innerHTML = BODY_HTML;
+const bodyEls = [...extras.children];
+bodyEls.forEach((c) => document.body.appendChild(c));
+let pollTimer = null;
 /* ================= Helpers ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -522,6 +95,7 @@ const fillIcons=(r=document)=>$$('[data-ic]',r).forEach(e=>{e.outerHTML=ic(e.dat
 function toast(msg,ms=2600){const t=$('#toast');t.textContent=msg;t.classList.remove('hidden');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.add('hidden'),ms)}
 function lightbox(src){const l=$('#lightbox');l.querySelector('img').src=src;l.classList.remove('hidden')}
 $('#lightbox').onclick=()=>$('#lightbox').classList.add('hidden');
+async function toDataURL(url){const b=await (await fetch(url)).blob();return await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}
 
 function dialog({title,text='',input=false,value='',ok='حفظ',danger=false}){
   return new Promise(res=>{
@@ -555,28 +129,17 @@ async function readImage(file,maxW=2560){
     return {src,w,h};
   }finally{URL.revokeObjectURL(url)}
 }
-
-/* ================= Storage ================= */
-const DB={db:null,mem:new Map(),
-  async open(){
-    try{this.db=await new Promise((res,rej)=>{const r=indexedDB.open('design-notes-db',1);r.onupgradeneeded=()=>r.result.createObjectStore('files',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
-    catch(e){this.db=null;toast('تعذّر الوصول إلى التخزين في هذا المتصفح. احفظ عملك عبر «تصدير ← ملف المشروع».',6000)}
-  },
-  st(m){return this.db.transaction('files',m).objectStore('files')},
-  rq(r){return new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})},
-  async all(){return this.db?this.rq(this.st('readonly').getAll()):[...this.mem.values()]},
-  async put(f){if(!this.db){this.mem.set(f.id,f);return}return this.rq(this.st('readwrite').put(f))},
-  async del(id){if(!this.db){this.mem.delete(id);return}return this.rq(this.st('readwrite').delete(id))}
-};
-
 /* ================= State ================= */
 const prefs=(()=>{try{return JSON.parse(localStorage.getItem('dn-prefs')||'{}')}catch(e){return{}}})();
-const S={files:[],file:null,pageId:null,lastPage:null,noteId:null,adding:false,placing:null,zoom:1,hideDone:false,filter:{status:'all',type:'all'},role:prefs.role||'designer',name:prefs.name||'',dragId:null,
+const S={file:null,base:null,version:0,level:'view',needReload:false,pageId:null,lastPage:null,noteId:null,adding:false,placing:null,zoom:1,hideDone:false,filter:{status:'all',type:'all'},
+  role:user?user.role:(prefs.guestRole||'developer'),name:user?user.name:(prefs.guestName||''),dragId:null,
   tool:'select',color:prefs.color||'#ef4444',size:prefs.size??1,selShape:null,hideDraw:false,textEdit:null,side:prefs.side!==false};
-function savePrefs(){try{localStorage.setItem('dn-prefs',JSON.stringify({role:S.role,name:S.name,color:S.color,size:S.size,side:S.side}))}catch(e){}}
+function savePrefs(){try{localStorage.setItem('dn-prefs',JSON.stringify({...prefs,guestRole:user?prefs.guestRole:S.role,guestName:user?prefs.guestName:S.name,color:S.color,size:S.size,side:S.side}))}catch(e){}}
+const LV={view:0,comment:1,edit:2};
+const can=l=>LV[S.level]>=LV[l];
 function setSaved(st){const e=$('#saved');if(!e)return;e.className='saved'+(st==='busy'?' busy':st==='err'?' err':'');
   e.innerHTML=st==='busy'?ic('swap'):st==='err'?ic('x'):ic('okc');
-  e.title=st==='busy'?'جارٍ الحفظ…':st==='err'?'تعذّر الحفظ':DB.db?'كل التغييرات محفوظة في هذا المتصفح':'غير محفوظ محلياً، صدّر ملف المشروع'}
+  e.title=st==='busy'?'جارٍ الحفظ…':st==='err'?'تعذّر الحفظ، ستُعاد المحاولة':'كل التغييرات محفوظة على الخادم'}
 const COLORS=[['#ef4444','أحمر'],['#f59e0b','برتقالي'],['#facc15','أصفر'],['#22c55e','أخضر'],['#3b82f6','أزرق'],['#a855f7','بنفسجي'],['#111827','أسود']];
 const PEN=[2,4,8],HLW=[12,20,32],TXT=[14,20,30];
 const U={undo:[],redo:[]};
@@ -586,100 +149,152 @@ function findNote(id){if(!S.file||!id)return{};for(const p of S.file.pages){cons
 const note=(id=S.noteId)=>findNote(id).n;
 const allNotes=f=>f.pages.flatMap(p=>p.notes);
 
-let saveT;
-function save(){
-  if(!S.file)return;S.file.updated=Date.now();setSaved('busy');
-  clearTimeout(saveT);
-  saveT=setTimeout(flush,350);
+/* ================= Server sync ================= */
+const imgUrl=id=>id?`/api/images/${id}${shareToken?`?t=${encodeURIComponent(shareToken)}`:''}`:null;
+async function api(method,url,body,isForm){
+  const h={};
+  if(shareToken){h['x-share-token']=shareToken;h['x-guest-name']=encodeURIComponent(S.name||'');h['x-guest-role']=S.role}
+  if(body!==undefined&&!isForm)h['content-type']='application/json';
+  const r=await fetch(url,{method,headers:h,body:isForm?body:body!==undefined?JSON.stringify(body):undefined,credentials:'same-origin'});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const e=new Error(j.error||'تعذّر الاتصال بالخادم');e.status=r.status;throw e}
+  if(typeof j.version==='number'){if(j.version!==S.version+1)S.needReload=true;S.version=Math.max(S.version,j.version)}
+  return j;
 }
+async function uploadImage(d){
+  const blob=await (await fetch(d.src)).blob();
+  const fd=new FormData();fd.append('image',blob,'image');fd.append('w',String(d.w));fd.append('h',String(d.h));
+  const j=await api('POST',`/api/files/${fileId}/images`,fd,true);
+  return j.id;
+}
+function hydrate(f){f.pages.forEach(p=>{p.image=imgUrl(p.imageId);p.drawings=p.drawings||[];p.notes.forEach(n=>{n.links=n.links||[];n.images=n.images||[];n.replies=n.replies||[]})});return f}
+/** Plain comparable copy of everything that is persisted. */
+function norm(f){return{name:f.name,order:f.pages.map(p=>p.id).join(','),pages:Object.fromEntries(f.pages.map(p=>[p.id,{name:p.name,imageId:p.imageId||null,w:p.w,h:p.h,drawings:JSON.stringify(p.drawings||[])}])),
+  notes:Object.fromEntries(f.pages.flatMap(p=>p.notes.map(n=>[n.id,{pageId:p.id,x:n.x??null,y:n.y??null,type:n.type,status:n.status,text:n.text,links:JSON.stringify(n.links),images:JSON.stringify(n.images)}]))),
+  replies:Object.fromEntries(f.pages.flatMap(p=>p.notes.flatMap(n=>n.replies.map(r=>[r.id,n.id]))))}}
+function pendingChanges(){return !!(S.file&&S.base&&JSON.stringify(norm(S.file))!==JSON.stringify(S.base))}
+let dirtyT=null,flushing=false;
+function save(){if(!S.file)return;setSaved('busy');clearTimeout(dirtyT);dirtyT=setTimeout(flush,450)}
 async function flush(){
-  clearTimeout(saveT);if(!S.file)return;
-  try{await DB.put(S.file);setSaved('ok')}
-  catch(e){setSaved('err');toast('تعذّر الحفظ: قد تكون مساحة التخزين ممتلئة.',5000)}
-}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush()});
-
-/* ================= Home ================= */
-async function showHome(){
-  if(S.file){closePopover();await flush()}
-  S.file=null;S.noteId=null;
-  $('#editor').classList.add('hidden');$('#home').classList.remove('hidden');
-  document.title='ملاحظات التصميم';
-  S.files=(await DB.all()).sort((a,b)=>b.updated-a.updated);
-  renderHome();
-}
-function renderHome(){
-  const g=$('#fileGrid');
-  if(!S.files.length){
-    g.className='';
-    g.innerHTML=`<div class="empty-home"><h3>لا توجد ملفات بعد</h3><p>ابدأ بإنشاء ملف لمشروعك، أو استورد ملفاً أرسله لك أحد الفريق.</p><button class="btn primary" onclick="newFile()">${ic('plus')}ملف جديد</button></div>
-    <div class="howto">
-      <div><b>١. الصق الصورة</b>داخل الصفحة اضغط Ctrl+V، أو اسحب الصورة وأفلتها.</div>
-      <div><b>٢. ضع ملاحظتك</b>اضغط N ثم انقر على الموضع، أو انقر نقراً مزدوجاً على الصورة.</div>
-      <div><b>٣. شارك المطور</b>تصدير ← ملف المشروع. يستورده ويرد، ثم يعيده إليك.</div>
-    </div>`;
-    return;
-  }
-  g.className='grid';
-  g.innerHTML=S.files.map(f=>{
-    const ns=allNotes(f),open=ns.filter(n=>n.status!=='done').length;
-    const th=(f.pages.find(p=>p.image)||{}).image;
-    return `<div class="card" data-id="${f.id}">
-      <div class="thumb" style="${th?`background-image:url('${th}')`:''}">${th?'':ic('image')}</div>
-      <div class="body">
-        <div class="row"><b title="${esc(f.name)}">${esc(f.name)}</b>
-          <div class="acts">
-            <button class="icon-btn xs" data-a="rename" title="إعادة تسمية">${ic('edit')}</button>
-            <button class="icon-btn xs" data-a="export" title="تصدير ملف المشروع">${ic('download')}</button>
-            <button class="icon-btn xs" data-a="delete" title="حذف">${ic('trash')}</button>
-          </div></div>
-        <div class="sub">${pagesTxt(f.pages.length)} · ${notesTxt(ns.length)}${open?` · <span class="o">${open} مفتوحة</span>`:''}</div>
-        <div class="sub faint">آخر تعديل ${fmtDate(f.updated)}</div>
-      </div></div>`;
-  }).join('');
-}
-$('#fileGrid').addEventListener('click',async e=>{
-  const card=e.target.closest('.card');if(!card)return;
-  const f=S.files.find(x=>x.id===card.dataset.id);
-  const a=e.target.closest('[data-a]')?.dataset.a;
-  if(a==='rename'){const v=await dialog({title:'إعادة تسمية الملف',input:true,value:f.name});if(v){f.name=v;f.updated=Date.now();await DB.put(f);renderHome()}}
-  else if(a==='export'){exportJSON(f)}
-  else if(a==='delete'){if(await dialog({title:'حذف الملف؟',text:`سيتم حذف «${f.name}» وكل صفحاته وملاحظاته من هذا المتصفح نهائياً.`,ok:'حذف',danger:true})){await DB.del(f.id);showHome()}}
-  else openFile(f.id);
-});
-async function newFile(){
-  const name=await dialog({title:'ملف جديد',text:'اكتب اسماً للملف، مثل اسم المشروع أو النظام.',input:true,value:'',ok:'إنشاء'});
-  if(!name)return;
-  const now=Date.now();
-  const f={id:uid(),name,created:now,updated:now,seq:0,pages:[{id:uid(),name:'صفحة 1',image:null,w:0,h:0,notes:[]}]};
-  await DB.put(f);S.files.unshift(f);openFile(f.id);
-}
-$('#newFileBtn').onclick=newFile;
-$('#importBtn').onclick=()=>{const p=$('#jsonPick');p.value='';p.click()};
-$('#jsonPick').onchange=async()=>{
-  const file=$('#jsonPick').files[0];if(!file)return;
+  clearTimeout(dirtyT);dirtyT=null;if(!S.file||!S.base)return;
+  if(flushing){dirtyT=setTimeout(flush,300);return}
+  flushing=true;
+  const cur=norm(S.file),b=S.base;
   try{
-    const data=JSON.parse(await file.text());
-    const f=data&&data.app==='design-notes'?data.file:null;
-    if(!f||!Array.isArray(f.pages))throw 0;
-    const ex=(await DB.all()).find(x=>x.id===f.id);
-    if(ex&&!(await dialog({title:'الملف موجود مسبقاً',text:`لديك نسخة من «${ex.name}». هل تريد استبدالها بالنسخة المستوردة؟ (مفيد عند استلام ردود المطور)`,ok:'استبدال'})))return;
-    await DB.put(f);toast('تم استيراد الملف');S.files=await DB.all();openFile(f.id);
-  }catch(e){toast('هذا الملف غير صالح. استورد ملف مشروع صدّرته هذه الأداة.',4000)}
-};
-
+    if(cur.name!==b.name)await api('PATCH',`/api/files/${fileId}`,{name:cur.name});
+    for(const id of Object.keys(cur.pages))if(!b.pages[id])await api('POST',`/api/files/${fileId}/pages`,{id,name:cur.pages[id].name});
+    for(const [id,n] of Object.entries(cur.notes)){
+      if(b.notes[id])continue;
+      const m=note(id);
+      const j=await api('POST',`/api/pages/${n.pageId}/notes`,{id,x:n.x,y:n.y,type:n.type,status:n.status,text:n.text,links:JSON.parse(n.links),images:JSON.parse(n.images)});
+      if(m&&m.seq!==j.seq){m.seq=j.seq;renderMarkers();if(S.noteId===id)renderPop();if(S.pageId===SUMMARY)renderSummaryKeepFocus()}
+      if(m){m.created=j.created;m.author=j.author}
+    }
+    for(const [id,n] of Object.entries(cur.notes)){
+      const o=b.notes[id];if(!o)continue;
+      const d={};for(const k of ['pageId','x','y','type','status','text','links','images'])if(n[k]!==o[k])d[k]=(k==='links'||k==='images')?JSON.parse(n[k]):n[k];
+      if(Object.keys(d).length)await api('PATCH',`/api/notes/${id}`,d);
+    }
+    for(const id of Object.keys(b.notes))if(!cur.notes[id]&&cur.pages[b.notes[id].pageId]!==undefined)await api('DELETE',`/api/notes/${id}`).catch(e=>{if(e.status!==404)throw e});
+    for(const [rid,nid] of Object.entries(cur.replies)){
+      if(b.replies[rid])continue;
+      const r=note(nid)?.replies.find(x=>x.id===rid);if(!r)continue;
+      const j=await api('POST',`/api/notes/${nid}/replies`,{id:rid,text:r.text});r.created=j.created;
+    }
+    for(const rid of Object.keys(b.replies))if(!cur.replies[rid]&&cur.notes[b.replies[rid]])await api('DELETE',`/api/replies/${rid}`).catch(e=>{if(e.status!==404)throw e});
+    for(const [id,p] of Object.entries(cur.pages)){
+      const o=b.pages[id]||{name:null,imageId:null,w:0,h:0,drawings:'[]'};const d={};
+      if(p.name!==o.name&&b.pages[id])d.name=p.name;
+      if(p.imageId!==o.imageId){d.imageId=p.imageId;d.w=p.w;d.h=p.h}
+      if(p.drawings!==o.drawings)d.drawings=JSON.parse(p.drawings);
+      if(Object.keys(d).length)await api('PATCH',`/api/pages/${id}`,d);
+    }
+    if(cur.order!==b.order)await api('PUT',`/api/files/${fileId}/pages`,{ids:cur.order.split(',')});
+    for(const id of Object.keys(b.pages))if(!cur.pages[id])await api('DELETE',`/api/pages/${id}`).catch(e=>{if(e.status!==404)throw e});
+    S.base=cur;setSaved('ok');
+  }catch(e){
+    setSaved('err');toast(e.message||'تعذّر الحفظ',4500);
+    flushing=false;await reload(true);return;
+  }
+  flushing=false;
+  if(pendingChanges())save();
+  else if(S.needReload){S.needReload=false;maybeReload()}
+}
+const busyEditing=()=>{const a=document.activeElement;return !!(S.textEdit||S.dragId||(a&&root.contains(a)&&/INPUT|TEXTAREA/.test(a.tagName)&&a.value!==undefined&&(a.closest('.popover')||a.closest('#sumBody')||a.id==='pageTitle'||a.id==='fileName')))};
+async function maybeReload(){if(flushing||dirtyT||busyEditing()||$('#modal')){S.needReload=true;return}await reload()}
+async function reload(force){
+  try{
+    const j=await api('GET',`/api/files/${fileId}`);
+    const sc=$('#scroll')||$('.summary-scroll'),st=sc?[sc.scrollTop,sc.scrollLeft]:null;
+    S.level=j.level;S.file=hydrate(j.file);S.base=norm(S.file);S.version=j.file.version;S.needReload=false;
+    if(S.pageId!==SUMMARY&&!S.file.pages.some(p=>p.id===S.pageId))S.pageId=S.file.pages[0]?.id;
+    if(S.noteId&&!note())S.noteId=null;
+    applyAccess();$('#fileName').value=S.file.name;$('#fileName').size=Math.max(4,S.file.name.length+1);
+    renderSidebar();renderMain();
+    const sc2=$('#scroll')||$('.summary-scroll');if(sc2&&st){sc2.scrollTop=st[0];sc2.scrollLeft=st[1]}
+    if(!force)setSaved('ok');
+  }catch(e){if(force)toast('تعذّر الاتصال بالخادم')}
+}
+async function poll(){
+  if(document.hidden||!S.file)return;
+  try{
+    const h={};if(shareToken)h['x-share-token']=shareToken;
+    const r=await fetch(`/api/files/${fileId}/version`,{headers:h});if(!r.ok)return;
+    const {version}=await r.json();
+    if(version>S.version||S.needReload)maybeReload();
+  }catch(e){}
+}
+function renderSummaryKeepFocus(){if(!busyEditing())renderSummary()}
 /* ================= Editor ================= */
-async function openFile(id){
-  const all=await DB.all();S.file=all.find(f=>f.id===id);if(!S.file)return;
-  S.pageId=S.file.pages[0]?.id;S.noteId=null;S.zoom=1;S.adding=false;S.tool='select';S.selShape=null;U.undo=[];U.redo=[];
-  $('#home').classList.add('hidden');$('#editor').classList.remove('hidden');
+async function init(){
+  try{
+    const j=await api('GET',`/api/files/${fileId}`);
+    S.level=j.level;S.file=hydrate(j.file);S.base=norm(S.file);S.version=j.file.version;
+  }catch(err){$('#main').innerHTML=`<div class="loading">${esc(err.message)}</div>`;return}
+  S.pageId=S.file.pages[0]?.id;S.lastPage=S.pageId;
   $('#fileName').value=S.file.name;$('#fileName').size=Math.max(4,S.file.name.length+1);document.title=S.file.name;
   setSaved('ok');$('.layout').classList.toggle('collapsed',!S.side);
-  renderRole();renderSidebar();renderMain();
+  applyAccess();renderRole();renderSidebar();renderMain();
+  pollTimer=setInterval(poll,4000);
+  if(shareToken&&!S.name)askGuestName();
 }
-$('#backBtn').onclick=showHome;
+const LEVEL_TXT={view:'عرض فقط',comment:'تعليق وردود',edit:'تعديل'};
+function applyAccess(){
+  root.classList.toggle('ro',!can('edit'));root.classList.toggle('no-comment',!can('comment'));
+  $('#fileName').readOnly=!can('edit');
+  $('#backBtn').classList.toggle('hidden',!user);
+  $('#shareBtn').classList.toggle('hidden',!user);
+  const lc=$('#levelChip');lc.classList.toggle('hidden',!!user);lc.textContent=LEVEL_TXT[S.level]||'';
+  if(!can('edit')&&S.tool!=='select'){S.tool='select';S.adding=false}
+}
+async function askGuestName(){
+  const v=await dialog({title:'مرحباً بك',text:'اكتب اسمك ليظهر مع ردودك وملاحظاتك في هذا الملف.',input:true,value:'',ok:'متابعة'});
+  if(v){S.name=v;savePrefs();renderRole()}
+}
+async function showShare(){
+  if($('#modal'))return;
+  let sh=S.file.share||{mode:'off',token:null};
+  const o=document.createElement('div');o.className='overlay';o.id='modal';document.body.appendChild(o);
+  const link=()=>sh.token?`${location.origin}/s/${sh.token}`:'';
+  const draw=()=>{o.innerHTML=`<div class="modal share-modal"><h3>مشاركة «${esc(S.file.name)}»</h3>
+    <p>أعضاء الفريق يرون كل الملفات تلقائياً. للمشاركة مع شخص بلا حساب، فعّل الرابط واختر صلاحيته.</p>
+    <div class="seg share-seg">${[['off','إيقاف'],['view','عرض فقط'],['comment','تعليق وردود'],['edit','تعديل']].map(([k,l])=>`<button data-m="${k}" class="${sh.mode===k?'on':''}">${l}</button>`).join('')}</div>
+    ${sh.mode!=='off'?`<div class="share-link"><input readonly value="${esc(link())}"><button class="btn sm primary" data-copy>${ic('link')}نسخ</button></div>
+    <button class="link-btn" data-rotate>إنشاء رابط جديد (يُبطل الرابط الحالي)</button>`:''}
+    <div class="acts"><button class="btn" data-close>تم</button></div></div>`};
+  draw();
+  const set=async body=>{try{const j=await api('PATCH',`/api/files/${fileId}/share`,body);sh=j.share;S.file.share=sh;draw()}catch(err){toast(err.message)}};
+  o.onclick=async ev=>{
+    if(ev.target===o||ev.target.closest('[data-close]'))return o.remove();
+    const m=ev.target.closest('[data-m]');if(m)return set({mode:m.dataset.m});
+    if(ev.target.closest('[data-copy]')){try{await navigator.clipboard.writeText(link());toast('تم نسخ الرابط')}catch(err){o.querySelector('.share-link input').select()}}
+    if(ev.target.closest('[data-rotate]'))set({rotate:true});
+  };
+  o.addEventListener('keydown',ev=>{if(ev.key==='Escape')o.remove()});
+}
 $('#sideBtn').onclick=()=>{S.side=!S.side;savePrefs();$('.layout').classList.toggle('collapsed',!S.side);setTimeout(applyZoom,200)};
 $('#helpBtn').onclick=showHelp;
+$('#shareBtn').onclick=showShare;
 $('#meBtn').onclick=e=>{e.stopPropagation();const m=$('#meMenu');const was=m.classList.contains('hidden');closeMenus();m.classList.toggle('hidden',!was)};
 $('#meMenu').onclick=e=>e.stopPropagation();
 function closeMenus(){$$('.dd-menu,.style-pop,.dock-menu').forEach(m=>m.classList.add('hidden'))}
@@ -692,27 +307,33 @@ function showHelp(){
   o.onclick=e=>{if(e.target===o||e.target.closest('.btn'))close()};
   o.addEventListener('keydown',e=>{if(e.key==='Escape')close()});o.tabIndex=-1;o.focus();
 }
-$('#fileName').oninput=e=>{e.target.size=Math.max(4,e.target.value.length+1);S.file.name=e.target.value||'بدون اسم';document.title=S.file.name;save()};
+$('#fileName').oninput=e=>{if(!can('edit'))return;e.target.size=Math.max(4,e.target.value.length+1);S.file.name=e.target.value||'بدون اسم';document.title=S.file.name;save()};
 function renderRole(){
   $$('#roleSeg button').forEach(b=>b.classList.toggle('on',b.dataset.role===S.role));$('#nameIn').value=S.name;
   const a=$('#meBtn');a.classList.toggle('dev',S.role==='developer');
   a.innerHTML=S.name?esc(S.name.trim()[0]):ic(S.role==='developer'?'code':'user');
   a.title=`أنت: ${ROLES[S.role]}${S.name?' ('+S.name+')':''} — اضغط للتغيير`;
+  $('#meLabel').textContent=user?(user.email||'حسابي'):'أنت (ضيف)';
+  $('#meExtra').innerHTML=user?`<hr><a class="mm-link" href="/">${ic('folder')}كل الملفات</a><button class="mm-link" id="logoutBtn">${ic('back')}تسجيل الخروج</button>`:'';
+  const lo=$('#logoutBtn');if(lo)lo.onclick=async()=>{await fetch('/api/auth/logout',{method:'POST'});location.href='/login'};
 }
-$('#roleSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.role=b.dataset.role;savePrefs();renderRole()};
-$('#nameIn').oninput=e=>{S.name=e.target.value.trim();savePrefs();renderRole()};
+let meT;
+function saveMe(){if(!user){savePrefs();return}clearTimeout(meT);meT=setTimeout(()=>fetch('/api/auth/me',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({name:S.name||user.name,role:S.role})}).catch(()=>{}),500)}
+$('#roleSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.role=b.dataset.role;saveMe();renderRole()};
+$('#nameIn').oninput=e=>{S.name=e.target.value.trim();saveMe();
+  const a=$('#meBtn');a.innerHTML=S.name?esc(S.name.trim()[0]):ic(S.role==='developer'?'code':'user')};
 
 $('#exportBtn').onclick=e=>{e.stopPropagation();const m=$('#exportMenu');const was=m.classList.contains('hidden');closeMenus();m.classList.toggle('hidden',!was)};
-document.addEventListener('click',closeMenus);
+on(document,'click',closeMenus);
 $('#exportMenu').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x;$('#exportMenu').classList.add('hidden');closePopover();
-  if(x==='pdf')exportPDF();else if(x==='word')exportWord();else exportJSON(S.file)};
+  if(x==='pdf')exportPDF();else if(x==='word')exportWord();else exportJSON()};
 
 /* ---- Sidebar ---- */
 function renderSidebar(){
   const f=S.file;
   $('#pageList').innerHTML=f.pages.map(p=>{
     const open=p.notes.filter(n=>n.status!=='done').length;
-    return `<div class="page-item ${p.id===S.pageId?'active':''}" data-id="${p.id}" draggable="true">
+    return `<div class="page-item ${p.id===S.pageId?'active':''}" data-id="${p.id}" draggable="${can('edit')}">
       <div class="pthumb" style="${p.image?`background-image:url('${p.image}')`:''}"></div>
       <div class="pname">${esc(p.name)}</div>
       ${p.notes.length?`<span class="count ${open?'has-open':''}" title="${open?open+' مفتوحة':'كل الملاحظات منجزة'}">${open||'✓'}</span>`:''}
@@ -724,9 +345,9 @@ function renderSidebar(){
 function goPage(id){if(id===S.pageId)return;closePopover();setAdding(false);S.pageId=id;if(id!==SUMMARY)S.lastPage=id;S.zoom=1;renderSidebar();renderMain()}
 $('#pageList').addEventListener('click',e=>{const it=e.target.closest('.page-item');if(it)goPage(it.dataset.id)});
 $('#sumItem').addEventListener('click',()=>goPage(SUMMARY));
-$('#addPageBtn').onclick=()=>{closePopover();newPage();renderSidebar();renderMain();save()};
+$('#addPageBtn').onclick=()=>{if(!can('edit'))return;closePopover();newPage();renderSidebar();renderMain();save()};
 function newPage(){
-  const p={id:uid(),name:'صفحة '+(S.file.pages.length+1),image:null,w:0,h:0,notes:[]};
+  const p={id:uid(),name:'صفحة '+(S.file.pages.length+1),image:null,imageId:null,w:0,h:0,notes:[],drawings:[]};
   S.file.pages.push(p);S.pageId=p.id;S.zoom=1;return p;
 }
 // drag to reorder pages
@@ -752,12 +373,12 @@ function renderMain(){
   const unloc=p.notes.filter(n=>n.x==null).sort((a,b)=>a.seq-b.seq);
   $('#main').innerHTML=`
   <div class="toolbar">
-    <input class="page-title" id="pageTitle" value="${esc(p.name)}" spellcheck="false" title="اسم الصفحة">
+    <input class="page-title" id="pageTitle" value="${esc(p.name)}" spellcheck="false" title="اسم الصفحة" ${can('edit')?'':'readonly'}>
     <span class="spacer"></span>
     ${unloc.length?`<div class="dd"><button class="icon-btn badge-btn" id="unlocBtn" title="ملاحظات بدون موقع على الصورة (${unloc.length})">${ic('pin')}<b>${unloc.length}</b></button>
       <div class="dd-menu hidden" id="unlocMenu">${unloc.map(n=>`<button data-id="${n.id}"><b>#${n.seq}</b><span>${esc(short(n.text,40))||'بدون نص'}</span></button>`).join('')}</div></div>`:''}
     ${p.image&&done?`<button class="icon-btn ${S.hideDone?'on':''}" id="hideDoneBtn" title="${S.hideDone?'إظهار':'إخفاء'} الملاحظات المنجزة (${done})">${ic(S.hideDone?'eyeoff':'eye')}</button>`:''}
-    <div class="dd"><button class="icon-btn" id="pageMore" title="خيارات الصفحة">${ic('dots')}</button>
+    <div class="dd ${can('edit')?'':'hidden'}"><button class="icon-btn" id="pageMore" title="خيارات الصفحة">${ic('dots')}</button>
       <div class="dd-menu hidden" id="pageMenu">
         ${p.image?`<button data-m="replace">${ic('swap')}استبدال الصورة</button>`:''}
         <button data-m="delete" class="danger">${ic('trash')}حذف الصفحة</button>
@@ -766,9 +387,9 @@ function renderMain(){
   <div class="hint ${S.adding?'':'hidden'}" id="hint">انقر على الموضع المطلوب في الصورة · Esc للإلغاء</div>
   <div class="canvas-scroll" id="scroll">
     ${p.image?`<div class="stage ${S.adding?'adding':''}" id="stage" data-tool="${S.tool}"><img id="pimg" src="${p.image}" draggable="false" alt=""><svg id="draw" viewBox="0 0 ${p.w} ${p.h}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"></svg><div id="markers"></div><div id="pop" class="popover hidden"></div></div>`
-    :`<div class="dropzone" id="drop"><div class="big">${ic('paste')}</div><h3>ألصق صورة الواجهة هنا</h3><p>اضغط <b>Ctrl + V</b> (أو ⌘ + V) لِلصق لقطة الشاشة مباشرة،<br>أو اسحب ملف الصورة وأفلته هنا.</p><button class="btn" id="chooseImg">${ic('image')}اختيار صورة من الجهاز</button></div>`}
-  </div>${p.image?`<div class="zoom zoom-float"><button id="zOut" title="تصغير (Ctrl+عجلة)">${ic('minus')}</button><span id="zoomVal" title="ملاءمة العرض">100%</span><button id="zIn" title="تكبير">${ic('plus')}</button></div>`+dockHTML():''}`;
-  $('#pageTitle').oninput=e=>{p.name=e.target.value||'بدون اسم';renderSidebar();save()};
+    :!can('edit')?`<div class="dropzone"><h3>لا توجد صورة لهذه الصفحة بعد</h3></div>`:`<div class="dropzone" id="drop"><div class="big">${ic('paste')}</div><h3>ألصق صورة الواجهة هنا</h3><p>اضغط <b>Ctrl + V</b> (أو ⌘ + V) لِلصق لقطة الشاشة مباشرة،<br>أو اسحب ملف الصورة وأفلته هنا.</p><button class="btn" id="chooseImg">${ic('image')}اختيار صورة من الجهاز</button></div>`}
+  </div>${p.image?`<div class="zoom zoom-float"><button id="zOut" title="تصغير (Ctrl+عجلة)">${ic('minus')}</button><span id="zoomVal" title="ملاءمة العرض">100%</span><button id="zIn" title="تكبير">${ic('plus')}</button></div>`+(can('edit')?dockHTML():''):''}`;
+  $('#pageTitle').oninput=e=>{if(!can('edit'))return;p.name=e.target.value||'بدون اسم';renderSidebar();save()};
   $('#pageMore').onclick=e=>{e.stopPropagation();const m=$('#pageMenu'),was=m.classList.contains('hidden');closeMenus();m.classList.toggle('hidden',!was)};
   $('#pageMenu').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;closeMenus();if(b.dataset.m==='delete')deletePage();else replaceImage()};
   if($('#unlocBtn')){
@@ -779,35 +400,38 @@ function renderMain(){
   const sc=$('#scroll');
   sc.addEventListener('dragover',e=>{if(S.dragId)return;e.preventDefault();$('#drop')?.classList.add('over')});
   sc.addEventListener('dragleave',e=>{if(e.target===sc||e.target.id==='drop')$('#drop')?.classList.remove('over')});
-  sc.addEventListener('drop',async e=>{if(S.dragId)return;e.preventDefault();$('#drop')?.classList.remove('over');const f=[...e.dataTransfer.files].find(x=>x.type.startsWith('image/'));if(f)placeImage(await readImage(f))});
-  if(!p.image){$('#chooseImg').onclick=()=>pickFile(async f=>placeImage(await readImage(f)));return}
+  sc.addEventListener('drop',async e=>{if(S.dragId)return;e.preventDefault();if(!can('edit'))return;$('#drop')?.classList.remove('over');const f=[...e.dataTransfer.files].find(x=>x.type.startsWith('image/'));if(f)placeImage(await readImage(f))});
+  if(!p.image){if($('#chooseImg'))$('#chooseImg').onclick=()=>pickFile(async f=>placeImage(await readImage(f)));return}
   if($('#hideDoneBtn'))$('#hideDoneBtn').onclick=()=>{S.hideDone=!S.hideDone;renderMain();if(S.noteId)renderPop()};
   $('#zIn').onclick=()=>{S.zoom=clamp(S.zoom*1.25,.25,4);applyZoom()};
   $('#zOut').onclick=()=>{S.zoom=clamp(S.zoom/1.25,.25,4);applyZoom()};
   $('#zoomVal').onclick=()=>{S.zoom=1;applyZoom()};
   sc.addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();S.zoom=clamp(S.zoom*(e.deltaY<0?1.1:1/1.1),.25,4);applyZoom()},{passive:false});
   p.drawings=p.drawings||[];
-  bindStage();bindDraw();bindDock();applyZoom();renderMarkers();renderDraw();refreshTool();
+  bindStage();bindDraw();if(can('edit'))bindDock();applyZoom();renderMarkers();renderDraw();refreshTool();
   if(S.noteId&&findNote(S.noteId).p===p)renderPop();
 }
 async function replaceImage(){
   const p=page();
   if((p.notes.length||(p.drawings||[]).length)&&!(await dialog({title:'استبدال الصورة؟',text:'ستبقى الملاحظات والرسوم في مواضعها النسبية على الصورة الجديدة، ويمكنك سحبها لتعديل أماكنها.',ok:'اختيار صورة'})))return;
-  pickFile(async f=>{const d=await readImage(f);const kx=d.w/(p.w||d.w),ky=d.h/(p.h||d.h);
+  pickFile(async f=>{const d=await readImage(f);let id;try{toast('جارٍ رفع الصورة…');id=await uploadImage(d)}catch(err){return toast(err.message)}
+    const kx=d.w/(p.w||d.w),ky=d.h/(p.h||d.h);
     (p.drawings||[]).forEach(s=>{if(s.pts)s.pts=s.pts.map(([x,y])=>[x*kx,y*ky]);if('x1'in s){s.x1*=kx;s.x2*=kx;s.y1*=ky;s.y2*=ky}if(s.tool==='text'){s.x*=kx;s.y*=ky;s.size*=kx}if(s.w)s.w*=kx});
-    p.image=d.src;p.w=d.w;p.h=d.h;renderSidebar();renderMain();save()});
+    p.imageId=id;p.image=imgUrl(id);p.w=d.w;p.h=d.h;renderSidebar();renderMain();save()});
 }
-function placeImage(d){
+async function placeImage(d){
+  if(!can('edit'))return;
+  let id;try{toast('جارٍ رفع الصورة…',1500);id=await uploadImage(d)}catch(err){return toast(err.message)}
   const p=page();
-  if(S.pageId===SUMMARY||(p&&p.image)){closePopover();const np=newPage();np.image=d.src;np.w=d.w;np.h=d.h;toast('أُضيفت الصورة كصفحة جديدة')}
-  else{p.image=d.src;p.w=d.w;p.h=d.h}
+  if(S.pageId===SUMMARY||(p&&p.image)){closePopover();const np=newPage();np.imageId=id;np.image=imgUrl(id);np.w=d.w;np.h=d.h;toast('أُضيفت الصورة كصفحة جديدة')}
+  else{p.imageId=id;p.image=imgUrl(id);p.w=d.w;p.h=d.h}
   S.zoom=1;renderSidebar();renderMain();save();
 }
 async function deletePage(){
   const p=page();
   if(!(await dialog({title:'حذف الصفحة؟',text:p.notes.length?`ستُحذف «${p.name}» مع ${notesTxt(p.notes.length)}.`:`ستُحذف «${p.name}».`,ok:'حذف',danger:true})))return;
   S.noteId=null;const i=S.file.pages.indexOf(p);S.file.pages.splice(i,1);
-  if(!S.file.pages.length)S.file.pages.push({id:uid(),name:'صفحة 1',image:null,w:0,h:0,notes:[]});
+  if(!S.file.pages.length)S.file.pages.push({id:uid(),name:'صفحة 1',image:null,imageId:null,w:0,h:0,notes:[],drawings:[]});
   S.pageId=S.file.pages[Math.max(0,i-1)].id;renderSidebar();renderMain();save();
 }
 function setAdding(v,placeId=null){
@@ -844,7 +468,7 @@ function applyZoom(){
   $('#zoomVal').textContent=Math.round(base*S.zoom/p.w*100)+'%';
   positionPop();
 }
-window.addEventListener('resize',()=>applyZoom());
+on(window,'resize',()=>applyZoom());
 
 function renderMarkers(){
   const m=$('#markers'),p=page();if(!m||!p)return;
@@ -857,6 +481,7 @@ function bindStage(){
     const mk=e.target.closest('.marker');if(!mk)return;
     e.preventDefault();
     const id=mk.dataset.id,n=note(id),r=st.getBoundingClientRect(),sx=e.clientX,sy=e.clientY;let moved=false;
+    if(!can('edit')){openNote(id);return}
     mk.setPointerCapture(e.pointerId);
     const mv=ev=>{if(!moved&&Math.hypot(ev.clientX-sx,ev.clientY-sy)<4)return;moved=true;mk.classList.add('dragging');
       n.x=clamp((ev.clientX-r.left)/r.width);n.y=clamp((ev.clientY-r.top)/r.height);
@@ -871,28 +496,31 @@ function bindStage(){
     if(e.target.id==='pimg'&&S.adding){if(S.placing)placeAt(e);else createNoteAt(e)}
     else if(S.noteId)closePopover();
   });
-  st.addEventListener('dblclick',e=>{if(e.target.id==='pimg'&&!S.adding)createNoteAt(e)});
+  st.addEventListener('dblclick',e=>{if(e.target.id==='pimg'&&!S.adding&&can('edit'))createNoteAt(e)});
   bindPop($('#pop'));
 }
 function createNoteAt(e){
+  if(!can('edit'))return;
   const r=$('#pimg').getBoundingClientRect();
   const n={id:uid(),seq:++S.file.seq,x:clamp((e.clientX-r.left)/r.width),y:clamp((e.clientY-r.top)/r.height),
     type:'dev',status:'open',text:'',images:[],links:[],created:Date.now(),author:{role:S.role,name:S.name},replies:[]};
   page().notes.push(n);setAdding(false);openNote(n.id);renderSidebar();save();
-  setTimeout(()=>$('#pop .note-text')?.focus(),20);
+  $('#pop .note-text')?.focus();
 }
 function openNote(id){
   if(S.noteId&&S.noteId!==id){const old=S.noteId;S.noteId=null;cleanupEmpty(old)}
   S.noteId=id;renderMarkers();renderPop();
 }
 function closePopover(){
+  const ae=document.activeElement;if(ae&&$('#pop')?.contains(ae))ae.blur();
   const id=S.noteId;S.noteId=null;$('#pop')?.classList.add('hidden');
   if(id)cleanupEmpty(id);renderMarkers();
 }
 function cleanupEmpty(id){
   const {p,n}=findNote(id);if(!n)return;
+  if(!can('edit'))return;
   if(!n.text.trim()&&!n.images.length&&!n.links.length&&!n.replies.length){
-    p.notes=p.notes.filter(x=>x!==n);if(n.seq===S.file.seq)S.file.seq--;renderSidebar();save();
+    p.notes=p.notes.filter(x=>x!==n);renderSidebar();save();
   }
 }
 function removeNote(id){
@@ -955,6 +583,7 @@ function bindDock(){
   });
 }
 function setTool(t){
+  if(!can('edit')&&t!=='select')return;
   if(S.textEdit)finishText();
   if(t==='note'){S.selShape=null;renderDraw();setAdding(true);return}
   if(S.adding)setAdding(false);
@@ -1118,31 +747,31 @@ const roleName=a=>`${ROLES[a?.role]||''}${a?.name?` (${esc(a.name)})`:''}`;
 function renderPop(){
   const pop=$('#pop'),n=note();if(!pop)return;
   if(!n){pop.classList.add('hidden');return}
-  const done=n.status==='done';
+  const done=n.status==='done',E=can('edit'),C=can('comment');
   pop.innerHTML=`
   <div class="pop-head">
     <span class="seq">#${n.seq}</span>
-    <select class="pill-select" data-f="type" title="نوع الملاحظة">${TYPES.map(([k,l])=>`<option value="${k}" ${n.type===k?'selected':''}>${l}</option>`).join('')}</select>
-    <select class="pill-select status s-${n.status}" data-f="status" title="الحالة">${STATUSES.map(([k,l])=>`<option value="${k}" ${n.status===k?'selected':''}>${l}</option>`).join('')}</select>
+    <select class="pill-select" data-f="type" title="نوع الملاحظة" ${E?'':'disabled'}>${TYPES.map(([k,l])=>`<option value="${k}" ${n.type===k?'selected':''}>${l}</option>`).join('')}</select>
+    <select class="pill-select status s-${n.status}" data-f="status" title="الحالة" ${C?'':'disabled'}>${STATUSES.map(([k,l])=>`<option value="${k}" ${n.status===k?'selected':''}>${l}</option>`).join('')}</select>
     <span class="spacer"></span>
-    <button class="icon-btn resolve ${done?'on':''}" data-a="toggleDone" title="${done?'إعادة فتح':'تحديد كمنجزة'}">${ic('check')}</button>
-    <button class="icon-btn" data-a="del" title="حذف الملاحظة">${ic('trash')}</button>
+    ${C?`<button class="icon-btn resolve ${done?'on':''}" data-a="toggleDone" title="${done?'إعادة فتح':'تحديد كمنجزة'}">${ic('check')}</button>`:''}
+    ${E?`<button class="icon-btn" data-a="del" title="حذف الملاحظة">${ic('trash')}</button>`:''}
     <button class="icon-btn" data-a="close" title="إغلاق (Esc)">${ic('x')}</button>
   </div>
   <div class="pop-scroll">
     <div class="pop-body">
-      ${n.x==null?`<div class="noloc-bar">${ic('pin')}<span>بدون موقع</span><span class="spacer"></span><button class="link-btn" data-a="place">تحديد على الصورة</button></div>`:''}
-      <textarea class="note-text" data-f="text" rows="2" placeholder="اكتب الملاحظة…">${esc(n.text)}</textarea>
-      ${n.images.length?`<div class="attach-imgs">${n.images.map((s,i)=>`<div class="ai"><img src="${s}" data-a="view" data-i="${i}" alt=""><button data-a="rmimg" data-i="${i}" title="إزالة">×</button></div>`).join('')}</div>`:''}
-      ${n.links.length?`<div class="links">${n.links.map((l,i)=>`<div class="link"><a href="${esc(l)}" target="_blank" rel="noopener">${ic('link')}<span>${esc(l)}</span></a><button data-a="rmlink" data-i="${i}" title="إزالة">×</button></div>`).join('')}</div>`:''}
+      ${n.x==null&&E?`<div class="noloc-bar">${ic('pin')}<span>بدون موقع</span><span class="spacer"></span><button class="link-btn" data-a="place">تحديد على الصورة</button></div>`:''}
+      <textarea class="note-text" data-f="text" rows="2" placeholder="${E?'اكتب الملاحظة…':''}" ${E?'':'readonly'}>${esc(n.text)}</textarea>
+      ${n.images.length?`<div class="attach-imgs">${n.images.map((s,i)=>`<div class="ai"><img src="${imgUrl(s)}" data-a="view" data-i="${i}" alt="">${E?`<button data-a="rmimg" data-i="${i}" title="إزالة">×</button>`:''}</div>`).join('')}</div>`:''}
+      ${n.links.length?`<div class="links">${n.links.map((l,i)=>`<div class="link"><a href="${esc(l)}" target="_blank" rel="noopener">${ic('link')}<span>${esc(l)}</span></a>${E?`<button data-a="rmlink" data-i="${i}" title="إزالة">×</button>`:''}</div>`).join('')}</div>`:''}
       <div class="link-input hidden"><input placeholder="https://…"><button class="btn sm" data-a="savelink">إضافة</button></div>
       <div class="pop-meta"><span title="${fmtDT(n.created)}">${roleName(n.author)} · ${fmtRel(n.created)}</span><span class="spacer"></span>
-        <button class="icon-btn" data-a="addimg" title="إرفاق صورة (أو الصقها بـ Ctrl+V)">${ic('image')}</button>
-        <button class="icon-btn" data-a="addlink" title="إضافة رابط">${ic('link')}</button></div>
+        ${E?`<button class="icon-btn" data-a="addimg" title="إرفاق صورة (أو الصقها بـ Ctrl+V)">${ic('image')}</button>
+        <button class="icon-btn" data-a="addlink" title="إضافة رابط">${ic('link')}</button>`:''}</div>
     </div>
-    ${n.replies.length?`<div class="replies">${n.replies.map(r=>`<div class="reply"><div class="r-head"><span class="role r-${r.role}">${ROLES[r.role]}</span>${r.name?`<b>${esc(r.name)}</b>`:''}<span class="faint" title="${fmtDT(r.created)}">${fmtRel(r.created)}</span><button class="icon-btn xs" data-a="rmreply" data-id="${r.id}" title="حذف الرد">${ic('x')}</button></div><div class="r-text">${linkify(esc(r.text))}</div></div>`).join('')}</div>`:''}
+    ${n.replies.length?`<div class="replies">${n.replies.map(r=>`<div class="reply"><div class="r-head"><span class="role r-${r.role}">${ROLES[r.role]}</span>${r.name?`<b>${esc(r.name)}</b>`:''}<span class="faint" title="${fmtDT(r.created)}">${fmtRel(r.created)}</span>${E||(user&&r.userId===user.id)?`<button class="icon-btn xs" data-a="rmreply" data-id="${r.id}" title="حذف الرد">${ic('x')}</button>`:''}</div><div class="r-text">${linkify(esc(r.text))}</div></div>`).join('')}</div>`:''}
   </div>
-  <div class="reply-box"><textarea rows="1" placeholder="رد…"></textarea><button class="icon-btn send hidden" data-a="reply" title="إرسال (Enter)">${ic('send')}</button></div>`;
+  ${C?`<div class="reply-box"><textarea rows="1" placeholder="رد…"></textarea><button class="icon-btn send hidden" data-a="reply" title="إرسال (Enter)">${ic('send')}</button></div>`:''}`;
   pop.classList.remove('hidden');
   const ta=pop.querySelector('.note-text');autoGrow(ta);
   positionPop();
@@ -1169,12 +798,12 @@ function bindPop(pop){
     if(a==='close')closePopover();
     else if(a==='place')setAdding(true,n.id);
     else if(a==='del'){if(await dialog({title:`حذف الملاحظة #${n.seq}؟`,text:'ستُحذف الملاحظة وردودها نهائياً.',ok:'حذف',danger:true}))removeNote(n.id)}
-    else if(a==='addimg')pickFile(async f=>{const d=await readImage(f,1800);n.images.push(d.src);save();renderPop()});
+    else if(a==='addimg')pickFile(async f=>{const d=await readImage(f,1800);try{n.images.push(await uploadImage(d));save();renderPop()}catch(err){toast(err.message)}});
     else if(a==='addlink'){const li=pop.querySelector('.link-input');li.classList.toggle('hidden');li.querySelector('input').focus();positionPop()}
     else if(a==='savelink')addLink();
     else if(a==='rmimg'){n.images.splice(+b.dataset.i,1);save();renderPop()}
     else if(a==='rmlink'){n.links.splice(+b.dataset.i,1);save();renderPop()}
-    else if(a==='view')lightbox(n.images[+b.dataset.i]);
+    else if(a==='view')lightbox(imgUrl(n.images[+b.dataset.i]));
     else if(a==='reply')sendReply();
     else if(a==='rmreply'){if(await dialog({title:'حذف الرد؟',ok:'حذف',danger:true})){n.replies=n.replies.filter(r=>r.id!==b.dataset.id);save();renderPop()}}
     else if(a==='toggleDone'){n.status=n.status==='done'?'open':'done';afterStatus()}
@@ -1183,7 +812,7 @@ function bindPop(pop){
     if(f==='type'){n.type=e.target.value;save()}
     if(f==='status'){n.status=e.target.value;afterStatus()}});
   pop.addEventListener('input',e=>{
-    if(e.target.dataset.f==='text'){note().text=e.target.value;autoGrow(e.target);save()}
+    if(e.target.dataset.f==='text'&&can('edit')){note().text=e.target.value;autoGrow(e.target);save()}
     if(e.target.matches('.reply-box textarea')){const t=e.target;t.style.height='auto';t.style.height=t.scrollHeight+'px';pop.querySelector('.send').classList.toggle('hidden',!t.value.trim())}
   });
   pop.addEventListener('keydown',e=>{
@@ -1197,7 +826,7 @@ function addLink(){
 }
 function sendReply(){
   const t=$('#pop .reply-box textarea'),v=t.value.trim();if(!v)return;
-  note().replies.push({id:uid(),role:S.role,name:S.name,text:v,created:Date.now()});save();renderPop();
+  note().replies.push({id:uid(),role:S.role,name:S.name||(user?user.name:'ضيف'),text:v,created:Date.now(),userId:user?user.id:null});save();renderPop();
   const sc=$('#pop .pop-scroll');sc.scrollTop=sc.scrollHeight;$('#pop .reply-box textarea').focus();
 }
 
@@ -1210,6 +839,7 @@ function renderSummary(){
   const pct=rows.length?Math.round(c('done')/rows.length*100):0;
   const pageOpts=sel=>S.file.pages.map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)}</option>`).join('');
   const cnt={all:rows.length,open:c('open'),progress:c('progress'),done:c('done')};
+  const E=can('edit'),C=can('comment'),dis=E?'':'disabled';
   $('#main').innerHTML=`
   <div class="summary-scroll"><div class="summary">
     <div class="sum-head"><h1>جدول الملاحظات</h1>
@@ -1223,18 +853,18 @@ function renderSummary(){
       <thead><tr><th>#</th><th>الصفحة</th><th style="width:42%">الملاحظة</th><th>النوع</th><th>الحالة</th><th>التاريخ</th><th title="الردود">${ic('msg')}</th><th>الموقع</th><th></th></tr></thead>
       <tbody id="sumBody">${shown.map(({p,n})=>`<tr data-n="${n.id}">
         <td class="num">${n.seq}</td>
-        <td class="edit"><select class="pill-select plain" data-e="page" title="نقل الملاحظة إلى صفحة أخرى">${pageOpts(p.id)}</select></td>
-        <td class="edit"><textarea class="cell-in" data-e="text" rows="1" placeholder="اكتب الملاحظة…">${esc(n.text)}</textarea></td>
-        <td class="edit"><select class="pill-select" data-e="type">${TYPES.map(([k,l])=>`<option value="${k}" ${n.type===k?'selected':''}>${l}</option>`).join('')}</select></td>
-        <td class="edit"><select class="pill-select status s-${n.status}" data-e="status">${STATUSES.map(([k,l])=>`<option value="${k}" ${n.status===k?'selected':''}>${l}</option>`).join('')}</select></td>
+        <td class="edit"><select class="pill-select plain" data-e="page" title="نقل الملاحظة إلى صفحة أخرى" ${dis}>${pageOpts(p.id)}</select></td>
+        <td class="edit"><textarea class="cell-in" data-e="text" rows="1" placeholder="اكتب الملاحظة…" ${E?'':'readonly'}>${esc(n.text)}</textarea></td>
+        <td class="edit"><select class="pill-select" data-e="type" ${dis}>${TYPES.map(([k,l])=>`<option value="${k}" ${n.type===k?'selected':''}>${l}</option>`).join('')}</select></td>
+        <td class="edit"><select class="pill-select status s-${n.status}" data-e="status" ${C?'':'disabled'}>${STATUSES.map(([k,l])=>`<option value="${k}" ${n.status===k?'selected':''}>${l}</option>`).join('')}</select></td>
         <td class="muted nowrap" title="${fmtDT(n.created)}">${fmtRel(n.created)}</td>
         <td class="pt">${n.replies.length?`<span class="rep-c" title="${n.replies.length} رد">${n.replies.length}</span>`:''}</td>
         <td class="edit">${n.x!=null
           ?`<button class="go-ic" data-a="go" title="الانتقال إلى موضع الملاحظة">${ic('target')}</button>`
-          :`<span class="noloc">بدون موقع <button class="link-btn" data-a="place" title="حدّد موضعها على صورة الصفحة">تحديد</button></span>`}</td>
-        <td class="edit"><button class="icon-btn xs row-del" data-a="del" title="حذف الملاحظة">${ic('trash')}</button></td>
+          :`<span class="noloc">بدون موقع ${E?`<button class="link-btn" data-a="place" title="حدّد موضعها على صورة الصفحة">تحديد</button>`:''}</span>`}</td>
+        <td class="edit">${E?`<button class="icon-btn xs row-del" data-a="del" title="حذف الملاحظة">${ic('trash')}</button>`:''}</td>
       </tr>`).join('')}
-      <tr class="add-tr"><td colspan="9"><button id="addRowBtn">${ic('plus')}ملاحظة جديدة</button></td></tr>
+      ${E?`<tr class="add-tr"><td colspan="9"><button id="addRowBtn">${ic('plus')}ملاحظة جديدة</button></td></tr>`:''}
       </tbody>
     </table>${shown.length||!rows.length?'':`<div class="tbl-empty">لا توجد ملاحظات تطابق التصفية.</div>`}
     </div>
@@ -1243,7 +873,7 @@ function renderSummary(){
   $('#typeFilter').onchange=e=>{S.filter.type=e.target.value;renderSummary()};
   $$('#sumBody .cell-in').forEach(t=>autoGrowCell(t));
   const tb=$('#sumBody');
-  tb.addEventListener('input',e=>{if(e.target.dataset.e!=='text')return;const n=note(e.target.closest('tr').dataset.n);n.text=e.target.value;autoGrowCell(e.target);save()});
+  tb.addEventListener('input',e=>{if(e.target.dataset.e!=='text'||!can('edit'))return;const n=note(e.target.closest('tr').dataset.n);n.text=e.target.value;autoGrowCell(e.target);save()});
   tb.addEventListener('change',e=>{
     const k=e.target.dataset.e;if(!k||k==='text')return;const {p,n}=findNote(e.target.closest('tr').dataset.n);
     if(k==='type'){n.type=e.target.value;save()}
@@ -1262,7 +892,7 @@ function renderSummary(){
     else if(b.dataset.a==='del'&&await dialog({title:`حذف الملاحظة #${n.seq}؟`,text:'ستُحذف الملاحظة وردودها نهائياً.',ok:'حذف',danger:true})){
       const {p}=findNote(id);p.notes=p.notes.filter(x=>x.id!==id);save();renderSidebar();renderSummary()}
   });
-  $('#addRowBtn').onclick=()=>{
+  if($('#addRowBtn'))$('#addRowBtn').onclick=()=>{
     const p=S.file.pages.find(x=>x.id===S.lastPage)||S.file.pages[0];S.lastPage=p.id;
     const n={id:uid(),seq:++S.file.seq,x:null,y:null,type:'dev',status:'open',text:'',images:[],links:[],created:Date.now(),author:{role:S.role,name:S.name},replies:[]};
     p.notes.push(n);S.filter.status='all';S.filter.type='all';save();renderSidebar();renderSummary();
@@ -1272,21 +902,22 @@ function renderSummary(){
 function autoGrowCell(t){t.style.height='auto';t.style.height=t.scrollHeight+2+'px'}
 
 /* ================= Global input ================= */
-document.addEventListener('paste',async e=>{
-  if(!S.file||$('#modal'))return;
+on(document,'paste',async e=>{
+  if(!S.file||$('#modal')||!can('edit'))return;
   const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));if(!it)return;
   e.preventDefault();
   const file=it.getAsFile();
-  if(e.target.closest&&e.target.closest('.popover')&&note()){const d=await readImage(file,1800);note().images.push(d.src);save();renderPop();return}
+  if(e.target.closest&&e.target.closest('.popover')&&note()){const d=await readImage(file,1800);try{note().images.push(await uploadImage(d));save();renderPop()}catch(err){toast(err.message)}return}
   placeImage(await readImage(file));
 });
-document.addEventListener('keydown',e=>{
+on(document,'keydown',e=>{
   if(!S.file||$('#modal'))return;
   if(e.key==='Escape'){if(!$('#lightbox').classList.contains('hidden')){$('#lightbox').classList.add('hidden');return}
     if(S.adding)setAdding(false);else if(S.noteId)closePopover();
     else if(S.selShape){S.selShape=null;renderDraw();updateDock()}else if(S.tool!=='select')setTool('select');return}
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
-  if(!page()?.image)return;
+  if(e.key==='?'){e.preventDefault();showHelp();return}
+  if(!page()?.image||!can('edit'))return;
   const mod=e.ctrlKey||e.metaKey;
   if(mod&&e.code==='KeyZ'){e.preventDefault();e.shiftKey?redo():undo();return}
   if(mod&&e.code==='KeyY'){e.preventDefault();redo();return}
@@ -1330,7 +961,7 @@ async function buildReport(img,word){
       for(const n of ns){
         let body=n.text?`<div>${nl2br(n.text)}</div>`:'<div class="r-muted">بدون نص</div>';
         if(n.links.length)body+=`<div class="r-links">${n.links.map(l=>`<a href="${esc(l)}">${esc(l)}</a>`).join('<br>')}</div>`;
-        if(n.images.length){const ims=[];for(const s of n.images){const im=await loadImg(s);ims.push(img(s,im.naturalWidth,im.naturalHeight,'r-att'))}body+=`<div>${ims.join(' ')}</div>`}
+        if(n.images.length){const ims=[];for(const s of n.images){const du=await toDataURL(imgUrl(s));const im=await loadImg(du);ims.push(img(du,im.naturalWidth,im.naturalHeight,'r-att'))}body+=`<div>${ims.join(' ')}</div>`}
         body+=`<div class="r-muted" style="font-size:9pt;color:#888">${roleName(n.author)} · ${fmtDT(n.created)}</div>`;
         n.replies.forEach(r=>{body+=`<div class="r-reply"><b>${ROLES[r.role]}${r.name?' ('+esc(r.name)+')':''}</b> <span style="color:#888;font-size:9pt">${fmtDT(r.created)}</span><br>${nl2br(r.text)}</div>`});
         h+=`<tr><td align="center"><b>${n.seq}</b>${n.x==null?'<br><span style="font-size:8pt;color:#888">بدون موقع</span>':''}</td><td>${typeLabel(n.type)}</td><td>${st(n.status)}</td><td>${body}</td></tr>`;
@@ -1355,7 +986,7 @@ async function exportPDF(){
     setTimeout(()=>{window.print();document.title=t;printing=false},60);
   }catch(e){printing=false;toast('تعذّر تجهيز التقرير.')}
 }
-window.addEventListener('afterprint',()=>{$('#print').innerHTML=''});
+on(window,'afterprint',()=>{$('#print').innerHTML=''});
 
 async function exportWord(){
   toast('جارٍ إنشاء ملف Word…');
@@ -1392,14 +1023,29 @@ th{background:#f2f2f2} .r-muted{color:#888} .r-reply{border-top:1px dashed #ccc;
     toast('تم إنشاء ملف Word');
   }catch(e){console.error(e);toast('تعذّر إنشاء ملف Word.')}
 }
-function exportJSON(f){
-  download(safeName(f.name)+'.json',new Blob([JSON.stringify({app:'design-notes',version:1,exported:Date.now(),file:f})],{type:'application/json'}));
-  toast('تم تصدير ملف المشروع');
+async function exportJSON(){
+  toast('جارٍ تجهيز ملف المشروع…');
+  try{
+    const f=JSON.parse(JSON.stringify(S.file));
+    for(const p of f.pages){
+      p.image=p.imageId?await toDataURL(imgUrl(p.imageId)):null;delete p.imageId;
+      for(const n of p.notes)n.images=await Promise.all(n.images.map(id=>toDataURL(imgUrl(id))));
+    }
+    delete f.share;
+    download(safeName(f.name)+'.json',new Blob([JSON.stringify({app:'design-notes',version:2,exported:Date.now(),file:f})],{type:'application/json'}));
+    toast('تم تصدير ملف المشروع');
+  }catch(err){toast('تعذّر تصدير ملف المشروع')}
 }
 
 /* ================= Boot ================= */
-fillIcons();
-(async()=>{await DB.open();showHome()})();
-</script>
-</body>
-</html>
+on(document,'visibilitychange',()=>{if(document.hidden)flush();else poll()});
+on(window,'beforeunload',e=>{if(dirtyT||flushing||pendingChanges()){flush();e.preventDefault();e.returnValue=''}});
+fillIcons(root);
+init();
+
+return function destroy(){
+  ac.abort();clearInterval(pollTimer);clearTimeout(dirtyT);
+  if(pendingChanges())flush();
+  bodyEls.forEach(el=>el.remove());$('#modal')?.remove();
+};
+}

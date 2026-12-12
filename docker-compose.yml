@@ -1,0 +1,31 @@
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db          # قاعدة البيانات والصور كلها هنا
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      MONGO_URL: mongodb://mongo:27017
+      MONGO_DB: design_notes
+      COOKIE_SECURE: "true"          # اجعلها "false" إذا لم تستخدم HTTPS
+      MAX_UPLOAD_MB: "15"
+    depends_on:
+      - mongo
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        API_URL: http://api:4000
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"        # Nginx يمرر الدومين إلى هذا المنفذ
+    depends_on:
+      - api
+
+volumes:
+  mongo-data:
